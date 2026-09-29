@@ -1,26 +1,3 @@
-:root {
-  color: #161616;
-  background: #f7f7f7;
-  font-family:
-    Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif;
-  line-height: 1.5;
-  font-weight: 400;
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
-  -webkit-font-smoothing: antialiased;
-  --bg: #f7f7f7;
-  --card: #ffffff;
-  --text: #161616;
-  --muted: #6b7280;
-  --border: #dedede;
-  --primary: #111111;
-  --warning: #b45309;
-  --danger: #b91c1c;
-  --success: #166534;
-  --unknown: #6b7280;
-  --focus: #2563eb;
-}
-
 * {
   box-sizing: border-box;
 }

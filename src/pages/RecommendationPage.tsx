@@ -26,7 +26,8 @@ type RecommendationPageProps = {
   profile: UserProfile;
   allowReadOrders: boolean;
   recentOrders: OrderRecord[];
-  hasImportedOrders: boolean;
+  importedOrderCount: number;
+  feedbackCount: number;
   rejectionContext: RejectionContext;
   onRejectionContextChange: Dispatch<SetStateAction<RejectionContext>>;
   onHome: () => void;
@@ -42,7 +43,8 @@ export function RecommendationPage({
   profile,
   allowReadOrders,
   recentOrders,
-  hasImportedOrders,
+  importedOrderCount,
+  feedbackCount,
   rejectionContext,
   onRejectionContextChange,
   onHome,
@@ -60,7 +62,7 @@ export function RecommendationPage({
         scenario,
         mood,
         appetiteDetail,
-        currentContext: { mealTime: "dinner", weather: "mild" },
+        currentContext: { mealTime: getCurrentMealTime() },
         recentOrders: allowReadOrders ? recentOrders : [],
         candidates: mockCandidates,
         rejectionContext
@@ -73,14 +75,14 @@ export function RecommendationPage({
     setActiveConfirmCandidateId(undefined);
     onRejectionContextChange((current) => ({
       ...current,
-      excludedCandidateIds: [...current.excludedCandidateIds, ...result.candidates.map((candidate) => candidate.id)].slice(-9),
+      excludedCandidateIds: [...new Set([...current.excludedCandidateIds, ...result.candidates.map((candidate) => candidate.id)])],
       refreshCount: Math.min(3, current.refreshCount + 1)
     }));
   };
 
   const rejectCandidate = (candidate: RankedCandidate, feedback: RejectionFeedback) => {
     onRejectionContextChange((current) => ({
-      excludedCandidateIds: [...current.excludedCandidateIds, candidate.id].slice(-9),
+      excludedCandidateIds: [...new Set([...current.excludedCandidateIds, candidate.id])],
       rejectedShopNames: feedback.reasons.includes("dislikeShop")
         ? [...current.rejectedShopNames, candidate.shopName]
         : current.rejectedShopNames,
@@ -93,6 +95,12 @@ export function RecommendationPage({
   const activeRejectCandidate = rejectPopover
     ? result.candidates.find((candidate) => candidate.id === rejectPopover.candidateId)
     : undefined;
+
+  const historySummary = !allowReadOrders
+    ? "你已关闭历史参考，本次只使用口味设置与当前状态。"
+    : importedOrderCount + feedbackCount === 0
+      ? "还没有可参考的历史订单或饭后反馈，本次从你的口味设置开始推荐。"
+      : `本次参考了当前账号的 ${importedOrderCount} 条导入订单和 ${feedbackCount} 条饭后反馈。`;
 
   return (
     <section className="recommendation-page">
@@ -110,7 +118,7 @@ export function RecommendationPage({
       <div className="section-title row-title">
         <div>
           <p className="eyebrow">推荐结果</p>
-          <h1>今天推荐这 3 个</h1>
+          <h1>{result.candidates.length > 0 ? `今天推荐这 ${result.candidates.length} 个` : "暂时没有合适的选择"}</h1>
           <p>根据你当前选择的状态：{moodLabel[mood]}</p>
         </div>
         <div className="hero-actions">
@@ -121,6 +129,20 @@ export function RecommendationPage({
           </Button>
         </div>
       </div>
+
+      <aside className="recommendation-source" aria-label="推荐数据来源">
+        <span className="recommendation-source-badge">演示菜品</span>
+        <div>
+          <p>菜品、价格和评价为示例，尚未接入外卖平台实时数据。</p>
+          <p>{historySummary}</p>
+        </div>
+      </aside>
+
+      {result.candidates.length === 0 && (
+        <section className="panel">
+          <p className="empty">当前候选已被筛除或看过了。可以重新选择当前状态开始一轮推荐，也可以在口味设置中调整条件。</p>
+        </section>
+      )}
 
       <div className="candidate-list">
         {result.candidates.map((candidate) => (
@@ -148,9 +170,9 @@ export function RecommendationPage({
       <RecommendationExplanation
         budgetLabel={profile.budgetDescription}
         debugSummary={result.debugSummary}
-        downgradedSummary={["卫生信息不足的候选", "近期重复度较高的候选", "图文不符或分量争议较多的候选"]}
+        downgradedSummary={["历史反馈不满意的同店同名菜品", "近 7 天记录中重复的菜品或主食类型", "示例评价中标记信息不足或存在争议的候选"]}
         filteredSummary={["明显辣味且无法备注不辣的菜", "出现严重卫生差评的店", "你明确不吃的食物"]}
-        hasImportedOrders={hasImportedOrders}
+        historySummary={historySummary}
         moodLabel={moodLabel[mood]}
         scenarioLabel={scenarioLabel[scenario]}
         showDebug={SHOW_DEBUG_DETAILS}
@@ -177,3 +199,11 @@ const scenarioLabel: Record<MealScenario, string> = {
   nearby: "附近吃",
   dineOut: "出去吃"
 };
+
+function getCurrentMealTime() {
+  const hour = new Date().getHours();
+  if (hour >= 5 && hour < 10) return "breakfast" as const;
+  if (hour >= 10 && hour < 15) return "lunch" as const;
+  if (hour >= 15 && hour < 21) return "dinner" as const;
+  return "lateNight" as const;
+}

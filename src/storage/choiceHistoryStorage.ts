@@ -14,6 +14,7 @@ export function saveChoiceHistoryRecord(record: MealChoiceHistory): void {
 
 export function updateChoiceHistoryFeedback(
   historyId: string,
+  userId: string,
   feedback: {
     rating: MealFeedbackRating | "noFeedback";
     reasons?: string[];
@@ -21,7 +22,7 @@ export function updateChoiceHistoryFeedback(
   }
 ): void {
   const next = getAllHistory().map((record) =>
-    record.id === historyId
+    record.id === historyId && record.userId === userId
       ? {
           ...record,
           feedbackRating: feedback.rating,
