@@ -8,6 +8,7 @@ import type {
   TasteTag
 } from "./types";
 import { buildRiskTags, getHardFilterReason, riskPenalty } from "./riskRules";
+import { getHistorySignals } from "./historySignals";
 
 const moodTasteMap: Record<string, TasteTag[]> = {
   lowAppetite: ["refreshing", "notGreasy", "sweetSour", "tomato"],
@@ -29,11 +30,16 @@ const rejectionPenalty: Record<RejectionReason, (candidate: FoodCandidate, riskT
 };
 
 export function getRecommendations(input: RecommendationInput): RecommendationResult {
+  const now = input.now ?? Date.now();
   const debugSummary: string[] = [];
   const rejectedByHardFilter: string[] = [];
 
   const ranked = input.candidates
-    .map((candidate) => {
+    .map((sourceCandidate) => {
+      if (input.rejectionContext?.excludedCandidateIds.includes(sourceCandidate.id) ||
+        input.rejectionContext?.rejectedShopNames.includes(sourceCandidate.shopName)) return null;
+      const history = getHistorySignals(sourceCandidate, input.recentOrders, now);
+      const candidate = { ...sourceCandidate, isNewToUser: history.isNewToUser };
       const hardFilterReason = getHardFilterReason(candidate, input.profile);
       if (hardFilterReason) {
         rejectedByHardFilter.push(`${candidate.dishName}：${hardFilterReason}`);
@@ -41,12 +47,12 @@ export function getRecommendations(input: RecommendationInput): RecommendationRe
       }
 
       const riskTags = buildRiskTags(candidate, input.profile);
-      const score = scoreCandidate(candidate, riskTags, input);
+      const score = scoreCandidate(candidate, riskTags, input) + history.adjustment;
       return {
         ...candidate,
         score,
         riskTags,
-        reasons: buildReasons(candidate, input, riskTags)
+        reasons: [...history.reasons, ...buildReasons(candidate, input)].slice(0, 4)
       };
     })
     .filter((candidate): candidate is RankedCandidate => candidate !== null)
@@ -93,21 +99,11 @@ function scoreCandidate(
   }
   if (input.appetiteDetail === "normalButNotGreasy" && candidate.tasteTags.includes("notGreasy")) score += 12;
 
-  const recentSimilar = input.recentOrders.some(
-    (order) => order.stapleType === candidate.stapleType || order.tags.some((tag) => candidate.tasteTags.includes(tag))
-  );
-  if (recentSimilar) score -= 8;
-  if (input.recentOrders.some((order) => order.userRating === "satisfied" && order.stapleType === candidate.stapleType)) {
-    score += 9;
-  }
-
   score -= riskPenalty(riskTags);
   if (candidate.reviewSummary.templatedPraiseSuspected) score -= 8;
 
   const rejectionContext = input.rejectionContext;
   if (rejectionContext) {
-    if (rejectionContext.excludedCandidateIds.includes(candidate.id)) score -= 120;
-    if (rejectionContext.rejectedShopNames.includes(candidate.shopName)) score -= 80;
     if (
       rejectionContext.rejectionReasons.includes("spicyConcern") &&
       riskTags.some((tag) => tag.type === "spicy" && tag.level !== "low")
@@ -138,24 +134,21 @@ function scoreCandidate(
   return Math.round(score);
 }
 
-function buildReasons(candidate: FoodCandidate, input: RecommendationInput, riskTags: RiskTag[]): string[] {
+function buildReasons(candidate: FoodCandidate, input: RecommendationInput): string[] {
   const reasons: string[] = [];
 
-  if (input.mood === "lowAppetite") reasons.push("适合没胃口时先吃一点，负担比较小");
-  if (input.mood === "refreshingComfort") reasons.push("口味偏清爽，符合当前想吃舒服一点的状态");
-  if (input.mood === "safeAndFamiliar") reasons.push("属于低踩雷的熟悉类型");
-  if (input.mood === "canEatButNoIdea") reasons.push("选择成本低，适合不想纠结时下单");
+  if (candidate.tasteTags.some((tag) => moodTasteMap[input.mood]?.includes(tag))) {
+    reasons.push("菜品的口味标签与你这次选择的状态相符");
+  }
+  if (input.mood === "safeAndFamiliar" && !candidate.isNewToUser) {
+    reasons.push("这道菜出现在你已启用的历史记录中");
+  }
+  if (candidate.tasteTags.some((tag) => input.profile.preferredTasteTags.includes(tag))) {
+    reasons.push("包含你在口味设置中偏好的标签");
+  }
 
   if (candidate.price >= input.profile.budgetMin && candidate.price <= input.profile.budgetMax) {
     reasons.push(`价格在你的预算 ${input.profile.budgetDescription} 内`);
-  }
-
-  if (input.scenario === "delivery") reasons.push("结合了外卖评价、价格和配送风险");
-  if (input.scenario === "nearby") reasons.push("适合附近吃，决策轻、不折腾");
-  if (input.scenario === "dineOut") reasons.push("适合出门吃，保留一点新鲜感");
-
-  if (candidate.isNewToUser && riskTags.every((tag) => tag.level !== "high")) {
-    reasons.push("是新选择，但当前风险控制在可接受范围");
   }
 
   return reasons.slice(0, 4);

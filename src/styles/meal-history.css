@@ -1,0 +1,57 @@
+.recommendation-source {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  margin: 0 0 24px;
+  padding: 20px 24px;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: var(--card);
+}
+
+.recommendation-source-badge {
+  flex-shrink: 0;
+  border-radius: 999px;
+  background: #f3eade;
+  color: #78512d;
+  padding: 5px 11px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.recommendation-source p {
+  margin: 0;
+  font-size: 14px;
+}
+
+.recommendation-source p + p {
+  margin-top: 6px;
+  color: var(--muted);
+}
+
+.history-page .history-actions {
+  flex-wrap: wrap;
+}
+
+.history-page .history-main > div:first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 760px) {
+  .recommendation-source {
+    flex-direction: column;
+    gap: 10px;
+    padding: 16px;
+  }
+
+  .history-page .history-main {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .history-page .history-actions > button {
+    flex: 1 1 auto;
+  }
+}

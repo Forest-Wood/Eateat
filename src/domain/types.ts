@@ -113,6 +113,7 @@ export type UserTasteProfile = {
 
 export type OrderRecord = {
   id: string;
+  candidateId?: string;
   shopName: string;
   dishName: string;
   orderedAt: string;
@@ -154,7 +155,7 @@ export type RankedCandidate = FoodCandidate & {
 
 export type CurrentContext = {
   mealTime: "breakfast" | "lunch" | "dinner" | "lateNight";
-  weather: "mild" | "hot" | "cold" | "rainy";
+  weather?: "mild" | "hot" | "cold" | "rainy";
 };
 
 export type RejectionReason =
@@ -238,6 +239,9 @@ export type MealChoiceHistory = {
   scenario: MealScenario;
   mood: MoodState;
   selectedAt: string;
+  imageUrl?: string;
+  stapleType?: StapleType;
+  tasteTags?: TasteTag[];
   feedbackRating?: MealFeedbackRating | "noFeedback";
   feedbackReasons?: string[];
   feedbackNote?: string;
@@ -252,6 +256,7 @@ export type RecommendationInput = {
   recentOrders: OrderRecord[];
   candidates: FoodCandidate[];
   rejectionContext?: RejectionContext;
+  now?: number;
 };
 
 export type RecommendationResult = {

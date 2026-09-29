@@ -29,7 +29,7 @@ export function Layout({
     <div className="app-shell">
       <header className="topbar">
         <button className="brand" onClick={onHome} type="button">
-          饭选助手
+          Eateat <small>饭选助手</small>
         </button>
         {user && onAccountSettings && onEditProfile && onOpenHistory && onOpenDataImport && onPrivacy && onLogout && (
           <AccountMenu

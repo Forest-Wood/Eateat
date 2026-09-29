@@ -7,6 +7,8 @@ import { deleteChoiceHistoryRecord, getChoiceHistory } from "../storage/choiceHi
 type ChoiceHistoryPageProps = {
   userId: string;
   onBackHome: () => void;
+  onFeedback: (record: MealChoiceHistory) => void;
+  newChoiceId?: string | null;
 };
 
 type HistoryFilter = "7d" | "30d" | "all";
@@ -30,7 +32,7 @@ const ratingLabel = {
   noFeedback: "未反馈"
 } as const;
 
-export function ChoiceHistoryPage({ userId, onBackHome }: ChoiceHistoryPageProps) {
+export function ChoiceHistoryPage({ userId, onBackHome, onFeedback, newChoiceId }: ChoiceHistoryPageProps) {
   const [filter, setFilter] = useState<HistoryFilter>("30d");
   const [expandedId, setExpandedId] = useState<string | undefined>();
   const [version, setVersion] = useState(0);
@@ -43,9 +45,14 @@ export function ChoiceHistoryPage({ userId, onBackHome }: ChoiceHistoryPageProps
         <div>
           <p className="eyebrow">账号历史</p>
           <h1>历史选择</h1>
+          <p>记下想吃的，吃过后再告诉我们感受。</p>
         </div>
         <Button icon={<Home size={17} />} onClick={onBackHome} variant="secondary">返回</Button>
       </div>
+
+      {records.some((record) => record.id === newChoiceId) && (
+        <p className="notice" role="status">已保存这次选择。完成购买和用餐后，可以在这里补充反馈。</p>
+      )}
 
       <div className="segmented-control">
         {(Object.keys(filterLabels) as HistoryFilter[]).map((key) => (
@@ -70,6 +77,9 @@ export function ChoiceHistoryPage({ userId, onBackHome }: ChoiceHistoryPageProps
                   <span>反馈：{record.feedbackRating ? ratingLabel[record.feedbackRating] : "未记录"}</span>
                 </div>
                 <div className="history-actions">
+                  <Button onClick={() => onFeedback(record)} variant="secondary">
+                    {record.feedbackRating && record.feedbackRating !== "noFeedback" ? "修改反馈" : "吃过了，去反馈"}
+                  </Button>
                   <Button onClick={() => setExpandedId(expandedId === record.id ? undefined : record.id)} variant="secondary">
                     {expandedId === record.id ? "收起" : "展开"}
                   </Button>

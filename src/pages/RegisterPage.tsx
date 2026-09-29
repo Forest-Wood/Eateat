@@ -11,33 +11,21 @@ type RegisterPageProps = {
 
 export function RegisterPage({ onRegistered, onLogin }: RegisterPageProps) {
   const [username, setUsername] = useState("");
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
   const [error, setError] = useState("");
 
   const submit = () => {
     if (!username.trim()) {
-      setError("用户名不能为空");
-      return;
-    }
-    if (!password.trim()) {
-      setError("密码不能为空");
-      return;
-    }
-    if (password !== confirmPassword) {
-      setError("两次输入的密码不一致");
+      setError("请给你的口味档案起个名字");
       return;
     }
     if (findUserByUsername(username)) {
-      setError("该用户名已存在，请直接登录");
+      setError("本地已有同名档案，可以返回打开它，或换一个名字");
       return;
     }
 
     const user: UserAccount = {
       id: crypto.randomUUID(),
       username: username.trim(),
-      email: email.trim() || undefined,
       avatarType: "default",
       createdAt: new Date().toISOString(),
       profileCompleted: false
@@ -48,36 +36,25 @@ export function RegisterPage({ onRegistered, onLogin }: RegisterPageProps) {
   };
 
   return (
-    <section className="auth-panel">
+    <form className="auth-panel" onSubmit={(event) => { event.preventDefault(); submit(); }}>
       <div className="section-title">
-        <p className="eyebrow">新账户</p>
-        <h1>注册并初始化口味</h1>
+        <h1>从认识你的<br />口味开始。</h1>
+        <p>留下一个昵称，再选一选喜欢的口味。</p>
       </div>
       <label className="field">
-        <span>用户名</span>
-        <input value={username} onChange={(event) => setUsername(event.target.value)} />
+        <span>昵称</span>
+        <input autoComplete="nickname" maxLength={40} value={username} onChange={(event) => setUsername(event.target.value)} placeholder="比如：小林" />
       </label>
-      <label className="field">
-        <span>邮箱（可选）</span>
-        <input value={email} onChange={(event) => setEmail(event.target.value)} />
-      </label>
-      <label className="field">
-        <span>密码</span>
-        <input type="password" value={password} onChange={(event) => setPassword(event.target.value)} />
-      </label>
-      <label className="field">
-        <span>确认密码</span>
-        <input type="password" value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} />
-      </label>
-      {error && <p className="form-error">{error}</p>}
+      {error && <p className="form-error" role="alert">{error}</p>}
       <div className="hero-actions">
-        <Button icon={<UserPlus size={17} />} onClick={submit}>
-          注册并开始口味初始化
+        <Button icon={<UserPlus size={17} />} type="submit">
+          建立档案，选择口味
         </Button>
-        <Button onClick={onLogin} variant="secondary">
-          已有账户？去登录
+        <Button onClick={onLogin} variant="secondary" type="button">
+          返回已有档案
         </Button>
       </div>
-    </section>
+      <p className="auth-note">无需密码。档案只保存在当前浏览器，清除浏览器数据会移除它；共用设备的人也可以访问。</p>
+    </form>
   );
 }

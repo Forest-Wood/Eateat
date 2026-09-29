@@ -19,17 +19,16 @@ import { ChoiceHistoryPage } from "./pages/ChoiceHistoryPage";
 import { DataImportPage } from "./pages/DataImportPage";
 import { LoginPage } from "./pages/LoginPage";
 import { MoodPage } from "./pages/MoodPage";
-import { PostMealFeedbackPage, type PostMealFeedbackDraft } from "./pages/PostMealFeedbackPage";
+import { PostMealFeedbackPage } from "./pages/PostMealFeedbackPage";
 import { PrivacyPage } from "./pages/PrivacyPage";
 import { RecommendationPage } from "./pages/RecommendationPage";
 import { RegisterPage } from "./pages/RegisterPage";
 import { ScenarioPage } from "./pages/ScenarioPage";
 import { TasteOnboardingPage } from "./pages/TasteOnboardingPage";
 import { clearCurrentUser, getCurrentUser, getUserProfile, getUsers, setCurrentUser } from "./storage/accountStorage";
-import { saveChoiceHistoryRecord } from "./storage/choiceHistoryStorage";
+import { getChoiceHistory, saveChoiceHistoryRecord } from "./storage/choiceHistoryStorage";
 import { getImportedOrders } from "./integrations/importedOrderStorage";
-import { platformOrderToOrderRecord } from "./integrations/orderTransform";
-import { mockOrders } from "./data/mockOrders";
+import { buildRecommendationHistory } from "./services/recommendationHistory";
 
 function getInitialPage(user: UserAccount | null): AppPage {
   if (!user) return "login";
@@ -63,29 +62,37 @@ export default function App() {
   const [scenario, setScenario] = useState<MealScenario>("delivery");
   const [mood, setMood] = useState<MoodState | undefined>();
   const [appetiteDetail, setAppetiteDetail] = useState<AppetiteDetail | undefined>();
-  const [selectedCandidate, setSelectedCandidate] = useState<RankedCandidate | undefined>();
-  const [selectedHistoryId, setSelectedHistoryId] = useState<string | null>(null);
+  const [feedbackRecord, setFeedbackRecord] = useState<MealChoiceHistory | null>(null);
+  const [newChoiceId, setNewChoiceId] = useState<string | null>(null);
   const [tasteMode, setTasteMode] = useState<"create" | "edit">("create");
   const [returnPage, setReturnPage] = useState<AppPage | null>(null);
-  const [postMealDraft, setPostMealDraft] = useState<PostMealFeedbackDraft>({ reasons: [], note: "" });
   const [rejectionContext, setRejectionContext] = useState<RejectionContext>(emptyRejectionContext);
 
   const tasteProfile = useMemo(
     () => (currentUser ? getUserProfile(currentUser.id) : null),
-    [currentUser]
+    [currentUser, page]
   );
   const recommendationProfile = useMemo(() => buildRecommendationProfile(tasteProfile), [tasteProfile]);
-  const importedOrders = useMemo(() => (currentUser ? getImportedOrders(currentUser.id) : []), [currentUser, page]);
-  const recommendationOrders = useMemo(
-    () => (importedOrders.length > 0 ? importedOrders.map(platformOrderToOrderRecord) : mockOrders),
-    [importedOrders]
-  );
+  const allowReadHistory = tasteProfile?.privacySettings.allowReadOrders ?? false;
+  const recommendationHistory = useMemo(() => buildRecommendationHistory({
+    userId: currentUser?.id ?? "",
+    allowReadHistory,
+    importedOrders: currentUser && allowReadHistory ? getImportedOrders(currentUser.id) : [],
+    choiceHistory: currentUser && allowReadHistory ? getChoiceHistory(currentUser.id) : []
+  }), [currentUser, page, allowReadHistory]);
 
-  const goHome = () => setPage(currentUser?.profileCompleted ? "home" : "login");
+  const goHome = () => {
+    setNewChoiceId(null);
+    setReturnPage(null);
+    setPage(currentUser?.profileCompleted ? "home" : "login");
+  };
   const logout = () => {
     clearCurrentUser();
     setCurrentUserState(null);
-    setSelectedCandidate(undefined);
+    setFeedbackRecord(null);
+    setNewChoiceId(null);
+    setReturnPage(null);
+    setRejectionContext(emptyRejectionContext);
     setPage("login");
   };
   const openFromAccountMenu = (targetPage: AppPage) => {
@@ -108,13 +115,15 @@ export default function App() {
       scenario,
       mood,
       selectedAt: new Date().toISOString(),
+      imageUrl: candidate.imageUrl,
+      stapleType: candidate.stapleType,
+      tasteTags: candidate.tasteTags,
       feedbackRating: "noFeedback"
     };
     saveChoiceHistoryRecord(historyRecord);
-    setSelectedHistoryId(historyRecord.id);
-    setSelectedCandidate(candidate);
-    setPostMealDraft({ reasons: [], note: "" });
-    setPage("postMealFeedback");
+    setNewChoiceId(historyRecord.id);
+    setReturnPage("recommendation");
+    setPage("choiceHistory");
   };
 
   return (
@@ -175,14 +184,21 @@ export default function App() {
       {page === "home" && currentUser && (
         <HomePage
           onHistory={() => setPage("choiceHistory")}
-          onLogout={logout}
-          onPrivacy={() => setPage("privacy")}
           onStart={() => setPage("scenario")}
           user={currentUser}
         />
       )}
       {page === "choiceHistory" && currentUser && (
-        <ChoiceHistoryPage onBackHome={returnPage ? returnFromAccountSubPage : goHome} userId={currentUser.id} />
+        <ChoiceHistoryPage
+          onBackHome={returnPage ? returnFromAccountSubPage : goHome}
+          userId={currentUser.id}
+          newChoiceId={newChoiceId}
+          onFeedback={(record) => {
+            setFeedbackRecord(record);
+            setNewChoiceId(null);
+            setPage("postMealFeedback");
+          }}
+        />
       )}
       {page === "dataImport" && currentUser && (
         <DataImportPage onBack={returnPage ? returnFromAccountSubPage : goHome} user={currentUser} />
@@ -213,7 +229,7 @@ export default function App() {
       )}
       {page === "recommendation" && mood && (
         <RecommendationPage
-          allowReadOrders={tasteProfile?.privacySettings.allowReadOrders ?? true}
+          allowReadOrders={allowReadHistory}
           appetiteDetail={appetiteDetail}
           mood={mood}
           onBack={() => setPage("mood")}
@@ -225,23 +241,20 @@ export default function App() {
             setPage("mood");
           }}
           profile={recommendationProfile}
-          hasImportedOrders={importedOrders.length > 0}
-          recentOrders={recommendationOrders}
+          importedOrderCount={recommendationHistory.importedOrderCount}
+          feedbackCount={recommendationHistory.feedbackCount}
+          recentOrders={recommendationHistory.orders}
           rejectionContext={rejectionContext}
           scenario={scenario}
         />
       )}
-      {page === "postMealFeedback" && currentUser && selectedCandidate && (
+      {page === "postMealFeedback" && currentUser && feedbackRecord && (
         <PostMealFeedbackPage
-          candidate={selectedCandidate}
-          draft={postMealDraft}
-          historyId={selectedHistoryId}
-          mood={mood ?? "canEatButNoIdea"}
-          onBack={() => setPage("recommendation")}
-          onDraftChange={setPostMealDraft}
+          key={feedbackRecord.id}
+          record={feedbackRecord}
+          onBack={() => setPage("choiceHistory")}
           onHome={goHome}
           onViewHistory={() => setPage("choiceHistory")}
-          scenario={scenario}
           user={currentUser}
         />
       )}

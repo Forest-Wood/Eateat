@@ -9,7 +9,7 @@ type RecommendationExplanationProps = {
   downgradedSummary: string[];
   showDebug?: boolean;
   debugSummary?: string[];
-  hasImportedOrders?: boolean;
+  historySummary: string;
 };
 
 export function RecommendationExplanation({
@@ -20,7 +20,7 @@ export function RecommendationExplanation({
   downgradedSummary,
   showDebug = false,
   debugSummary = [],
-  hasImportedOrders = false
+  historySummary
 }: RecommendationExplanationProps) {
   const [showBasis, setShowBasis] = useState(false);
   const [showDetails, setShowDetails] = useState(false);
@@ -46,9 +46,9 @@ export function RecommendationExplanation({
           <ul className="summary-list">
             <li>当前场景是“{scenarioLabel}”，当前状态是“{moodLabel}”。</li>
             <li>优先选择 {budgetLabel} 范围内的菜品。</li>
-            <li>已避开明显辣味、严重卫生风险和你明确不吃的食物。</li>
-            <li>三个候选尽量保持差异，避免都像同一种选择。</li>
-            <li>{hasImportedOrders ? "已参考你导入的外卖历史记录。" : "当前未导入外卖历史，主要使用本地偏好和模拟候选进行推荐。"}</li>
+            <li>根据当前示例资料筛选你明确不吃的食物，以及匹配避雷规则的菜品。</li>
+            <li>按匹配程度提供最多三个选择，已拒绝的候选在本轮不会再次出现。</li>
+            <li>{historySummary}</li>
           </ul>
           <Button onClick={() => setShowDetails((current) => !current)} variant="secondary">
             {showDetails ? "收起筛选细节" : "查看筛选细节"}
@@ -56,7 +56,7 @@ export function RecommendationExplanation({
           {showDetails && (
             <div className="explanation-detail">
               <div>
-                <h3>已过滤</h3>
+                <h3>筛选规则</h3>
                 <ul>
                   {filteredSummary.map((item) => (
                     <li key={item}>{item}</li>
@@ -64,7 +64,7 @@ export function RecommendationExplanation({
                 </ul>
               </div>
               <div>
-                <h3>已降权</h3>
+                <h3>降低优先级的因素</h3>
                 <ul>
                   {downgradedSummary.map((item) => (
                     <li key={item}>{item}</li>

@@ -247,7 +247,8 @@ export function TasteOnboardingPage({
       </section>
 
       <section className="panel">
-        <h2>是否允许读取历史订单模拟数据用于推荐？</h2>
+        <h2>是否参考历史订单和饭后反馈？</h2>
+        <p>仅使用当前账号在本设备导入的订单和保存的评价；关闭后只根据本次状态与口味设置推荐。</p>
         <div className="choice-grid compact">
           <button className={allowReadOrders ? "choice selected" : "choice"} onClick={() => setAllowReadOrders(true)} type="button">允许</button>
           <button className={!allowReadOrders ? "choice selected" : "choice"} onClick={() => setAllowReadOrders(false)} type="button">暂不允许</button>

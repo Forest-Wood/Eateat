@@ -14,7 +14,10 @@ export function getFeedbackList(userId?: string): MealFeedback[] {
 }
 
 export function saveMealFeedback(feedback: MealFeedback): void {
-  const next = [feedback, ...getFeedbackList()].slice(0, 100);
+  const previous = getFeedbackList().filter((item) =>
+    item.userId !== feedback.userId || item.historyId !== feedback.historyId
+  );
+  const next = [feedback, ...previous].slice(0, 100);
   localStorage.setItem(STORAGE_KEYS.feedback, JSON.stringify(next));
 }
 

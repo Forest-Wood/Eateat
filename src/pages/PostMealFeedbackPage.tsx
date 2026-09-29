@@ -1,13 +1,11 @@
 import { Home, Send } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Button } from "../components/Button";
 import { LocalSaveConfirmDialog } from "../components/LocalSaveConfirmDialog";
 import type {
   MealFeedback,
   MealFeedbackRating,
-  MealScenario,
-  MoodState,
-  RankedCandidate,
+  MealChoiceHistory,
   SatisfiedReason,
   NeutralReason,
   UnsatisfiedReason,
@@ -18,21 +16,10 @@ import { updateChoiceHistoryFeedback } from "../storage/choiceHistoryStorage";
 
 type PostMealFeedbackPageProps = {
   user: UserAccount;
-  candidate: RankedCandidate;
-  historyId: string | null;
-  scenario: MealScenario;
-  mood: MoodState;
+  record: MealChoiceHistory;
   onHome: () => void;
   onViewHistory: () => void;
   onBack: () => void;
-  draft?: PostMealFeedbackDraft;
-  onDraftChange?: (draft: PostMealFeedbackDraft) => void;
-};
-
-export type PostMealFeedbackDraft = {
-  rating?: MealFeedbackRating;
-  reasons: string[];
-  note: string;
 };
 
 type ReasonOption = { value: string; label: string };
@@ -75,17 +62,16 @@ const unsatisfiedOptions: Array<{ value: UnsatisfiedReason; label: string }> = [
 
 export function PostMealFeedbackPage({
   user,
-  candidate,
-  historyId,
+  record,
   onHome,
   onViewHistory,
-  onBack,
-  draft,
-  onDraftChange
+  onBack
 }: PostMealFeedbackPageProps) {
-  const [rating, setRating] = useState<MealFeedbackRating | undefined>(draft?.rating);
-  const [reasons, setReasons] = useState<string[]>(draft?.reasons ?? []);
-  const [note, setNote] = useState(draft?.note ?? "");
+  const [rating, setRating] = useState<MealFeedbackRating | undefined>(
+    record.feedbackRating === "noFeedback" ? undefined : record.feedbackRating
+  );
+  const [reasons, setReasons] = useState<string[]>(record.feedbackReasons ?? []);
+  const [note, setNote] = useState(record.feedbackNote ?? "");
   const [saved, setSaved] = useState(false);
   const [skippedSave, setSkippedSave] = useState(false);
   const [noFeedback, setNoFeedback] = useState(false);
@@ -96,10 +82,6 @@ export function PostMealFeedbackPage({
   const noteLabel =
     rating === "satisfied" ? "还有什么想补充的吗？（可选）" : rating === "neutral" ? "补充说明（可选）" : "具体哪里不满意？（可选）";
 
-  useEffect(() => {
-    onDraftChange?.({ rating, reasons, note });
-  }, [rating, reasons, note]);
-
   const chooseRating = (nextRating: MealFeedbackRating) => {
     setRating(nextRating);
     setReasons([]);
@@ -108,13 +90,13 @@ export function PostMealFeedbackPage({
   };
 
   const submit = () => {
-    if (!rating) return;
+    if (!rating || record.userId !== user.id) return;
     const createdAt = new Date().toISOString();
     const feedback: MealFeedback = {
       id: crypto.randomUUID(),
       userId: user.id,
-      historyId: historyId ?? "",
-      candidateId: candidate.id,
+      historyId: record.id,
+      candidateId: record.candidateId,
       rating,
       reasons,
       note: note.trim() || undefined,
@@ -130,18 +112,15 @@ export function PostMealFeedbackPage({
   const confirmSave = () => {
     if (!pendingFeedback) return;
     saveMealFeedback(pendingFeedback);
-    if (historyId) {
-      updateChoiceHistoryFeedback(historyId, {
+    updateChoiceHistoryFeedback(record.id, user.id, {
         rating: pendingFeedback.rating,
         reasons: pendingFeedback.reasons,
         note: pendingFeedback.note
-      });
-    }
+    });
     setPendingFeedback(null);
     setSkippedSave(false);
     setNoFeedback(false);
     setSaved(true);
-    onDraftChange?.({ reasons: [], note: "" });
   };
 
   const skipSave = () => {
@@ -149,7 +128,6 @@ export function PostMealFeedbackPage({
     setSaved(false);
     setSkippedSave(true);
     setNoFeedback(false);
-    onDraftChange?.({ reasons: [], note: "" });
   };
 
   const chooseNoFeedback = () => {
@@ -160,40 +138,35 @@ export function PostMealFeedbackPage({
     setSaved(false);
     setSkippedSave(false);
     setNoFeedback(true);
-    onDraftChange?.({ reasons: [], note: "" });
   };
 
   return (
     <section className="post-feedback-page">
       {!saved && !skippedSave && !noFeedback && !pendingFeedback && (
         <div className="back-row">
-          <button className="text-back-button" onClick={onBack} type="button">← 返回推荐结果</button>
+          <button className="text-back-button" onClick={onBack} type="button">← 返回历史选择</button>
         </div>
       )}
       <article className="selected-meal">
-        <img src={candidate.imageUrl} alt={candidate.dishName} />
+        {record.imageUrl && <img src={record.imageUrl} alt={record.dishName} />}
         <div>
           <p className="eyebrow">饭后反馈</p>
           <h1>这顿吃得怎么样？</h1>
-          <h2>{candidate.dishName}</h2>
-          <p>{candidate.shopName} · ¥{candidate.price}</p>
-          <ul>
-            {candidate.reasons.slice(0, 3).map((reason) => (
-              <li key={reason}>{reason}</li>
-            ))}
-          </ul>
+          <h2>{record.dishName}</h2>
+          <p>{record.shopName} · ¥{record.price}</p>
+          <p>吃过后再记录感受。启用历史参考时，保存的评价会影响之后的推荐。</p>
         </div>
       </article>
 
       <section className="panel">
-        <div className="feedback-actions">
+        {!saved && !skippedSave && !noFeedback && <div className="feedback-actions">
           <Button onClick={() => chooseRating("satisfied")} variant={rating === "satisfied" ? "primary" : "secondary"}>满意</Button>
           <Button onClick={() => chooseRating("neutral")} variant={rating === "neutral" ? "primary" : "secondary"}>一般</Button>
           <Button onClick={() => chooseRating("unsatisfied")} variant={rating === "unsatisfied" ? "primary" : "secondary"}>不满意</Button>
-          <Button onClick={chooseNoFeedback} variant={noFeedback ? "primary" : "secondary"}>不反馈</Button>
-        </div>
+          <Button onClick={chooseNoFeedback} variant="secondary">稍后再说</Button>
+        </div>}
 
-        {rating && (
+        {rating && !saved && !skippedSave && !noFeedback && (
           <div className="feedback-form">
             <h2>{title}</h2>
             <div className="choice-grid compact">
@@ -239,7 +212,7 @@ export function PostMealFeedbackPage({
 
         {skippedSave && (
           <div className="saved-panel">
-            <p className="notice">本次选择已保留，饭后反馈未保存。</p>
+            <p className="notice">这次修改未保存，已有历史记录保持不变。</p>
             <div className="hero-actions">
               <Button icon={<Home size={17} />} onClick={onHome}>返回首页</Button>
               <Button onClick={onViewHistory} variant="secondary">查看历史选择</Button>
@@ -249,7 +222,7 @@ export function PostMealFeedbackPage({
 
         {noFeedback && (
           <div className="saved-panel">
-            <p className="notice">已记录本次选择，但不会保存饭后反馈。</p>
+            <p className="notice">本次未保存新的反馈，之后仍可从历史选择中补充。</p>
             <div className="hero-actions">
               <Button icon={<Home size={17} />} onClick={onHome}>返回首页</Button>
               <Button onClick={onViewHistory} variant="secondary">查看历史选择</Button>
